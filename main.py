@@ -1,6 +1,8 @@
-def main():
-    print("Journal AI started successfully")
+from fastapi import FastAPI
+
+app = FastAPI()
 
 
-if __name__ == "__main__":
-    main()
+@app.get("/")
+def root():
+    return {"message": "Journal AI is running"}
