@@ -1,0 +1,21 @@
+# Virtual Environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+
+# Environment variables
+.env
+
+# Uploaded files
+uploads/*
+
+# Chroma database
+chroma_db/
+
+# macOS
+.DS_Store
