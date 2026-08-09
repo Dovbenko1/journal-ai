@@ -2,6 +2,7 @@ from app.document_processor import (
     clean_text,
     split_into_chunks,
     split_text_with_page_numbers,
+    search_chunks,
 )
 
 
@@ -93,3 +94,58 @@ def test_multiple_chunks_keep_same_page_number():
 
     for chunk in chunks:
         assert chunk["page"] == 5
+
+
+def test_search_chunks():
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 3,
+            "text": "Компания ABC заключила контракт."
+        },
+        {
+            "chunk_id": 2,
+            "page": 5,
+            "text": "Министерство опубликовало отчёт."
+        },
+        {
+            "chunk_id": 3,
+            "page": 8,
+            "text": "Компания ABC получила финансирование."
+        }
+    ]
+
+    results = search_chunks(chunks, "ABC")
+
+    assert len(results) == 2
+
+    assert results[0]["page"] == 3
+    assert results[1]["page"] == 8
+
+
+def test_search_chunks_case_insensitive():
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 10,
+            "text": "Company ABC received funding."
+        }
+    ]
+
+    results = search_chunks(chunks, "abc")
+
+    assert len(results) == 1
+    assert results[0]["page"] == 10
+
+def test_search_chunks_empty_query():
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 1,
+            "text": "Some document text."
+        }
+    ]
+
+    results = search_chunks(chunks, "")
+
+    assert results == []

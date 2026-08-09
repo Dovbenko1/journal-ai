@@ -80,3 +80,29 @@ def split_text_with_page_numbers(
             chunk_id += 1
 
     return chunks
+
+
+def search_chunks(
+    chunks: list[dict],
+    query: str
+) -> list[dict]:
+    """
+    Ищет chunks, содержащие поисковый запрос.
+
+    Поиск выполняется без учёта регистра.
+    """
+
+    query = query.strip().lower()
+
+    if not query:
+        return []
+
+    results = []
+
+    for chunk in chunks:
+        text = chunk["text"].lower()
+
+        if query in text:
+            results.append(chunk)
+
+    return results
