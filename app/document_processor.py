@@ -15,3 +15,34 @@ def clean_text(text: str) -> str:
             cleaned_lines.append(line)
 
     return "\n".join(cleaned_lines)
+
+
+def split_into_chunks(text: str, chunk_size: int = 1000) -> list[str]:
+    """
+    Разбивает текст на фрагменты примерно заданного размера.
+
+    chunk_size — максимальное количество символов
+    в одном фрагменте.
+    """
+
+    words = text.split()
+
+    chunks = []
+    current_chunk = []
+    current_length = 0
+
+    for word in words:
+        word_length = len(word)
+
+        if current_length + word_length + 1 > chunk_size:
+            chunks.append(" ".join(current_chunk))
+            current_chunk = []
+            current_length = 0
+
+        current_chunk.append(word)
+        current_length += word_length + 1
+
+    if current_chunk:
+        chunks.append(" ".join(current_chunk))
+
+    return chunks
