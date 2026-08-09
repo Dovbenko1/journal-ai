@@ -46,3 +46,37 @@ def split_into_chunks(text: str, chunk_size: int = 1000) -> list[str]:
         chunks.append(" ".join(current_chunk))
 
     return chunks
+
+
+
+def split_text_with_page_numbers(
+    pages: list[dict],
+    chunk_size: int = 1000
+) -> list[dict]:
+    """
+    Разбивает страницы документа на chunks,
+    сохраняя номер исходной страницы.
+    """
+
+    chunks = []
+    chunk_id = 1
+
+    for page in pages:
+        page_number = page["page"]
+        text = clean_text(page["text"])
+
+        page_chunks = split_into_chunks(
+            text,
+            chunk_size=chunk_size
+        )
+
+        for chunk_text in page_chunks:
+            chunks.append({
+                "chunk_id": chunk_id,
+                "page": page_number,
+                "text": chunk_text
+            })
+
+            chunk_id += 1
+
+    return chunks
