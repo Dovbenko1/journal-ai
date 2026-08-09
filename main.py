@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pymupdf
 from fastapi import FastAPI, File, UploadFile
 
 app = FastAPI()
@@ -27,7 +28,23 @@ async def upload_document(file: UploadFile = File(...)):
         while chunk := await file.read(1024 * 1024):
             buffer.write(chunk)
 
+    document = pymupdf.open(file_path)
+
+    pages = []
+
+    for page_number, page in enumerate(document, start=1):
+        text = page.get_text()
+
+        pages.append({
+            "page": page_number,
+            "text": text
+        })
+
+    document.close()
+
     return {
         "status": "uploaded",
-        "filename": file.filename
+        "filename": file.filename,
+        "pages": len(pages),
+        "content": pages
     }
