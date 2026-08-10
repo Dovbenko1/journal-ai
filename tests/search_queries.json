@@ -1,0 +1,26 @@
+[
+    {
+        "query": "Koło naukowe Apple",
+        "expected": true
+    },
+    {
+        "query": "wymagania pracy inżynierskiej",
+        "expected": true
+    },
+    {
+        "query": "realizacja projektu przez trzy semestry",
+        "expected": true
+    },
+    {
+        "query": "loty na Marsa i życie na innych planetach",
+        "expected": false
+    },
+    {
+        "query": "historia Polski w XIX wieku",
+        "expected": false
+    },
+    {
+        "query": "kurs gotowania włoskich potraw",
+        "expected": false
+    }
+]

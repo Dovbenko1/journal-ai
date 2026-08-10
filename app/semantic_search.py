@@ -1,3 +1,4 @@
+
 import numpy as np
 
 
@@ -11,3 +12,39 @@ def cosine_similarity(vector_a, vector_b):
         return 0.0
 
     return float(np.dot(vector_a, vector_b) / denominator)
+
+
+def semantic_search(
+    chunks,
+    query,
+    embedding_service,
+    top_k=5,
+    min_score=0.45,
+):
+    query_embedding = embedding_service.encode(query)
+
+    results = []
+
+    for chunk in chunks:
+        chunk_embedding = embedding_service.encode(chunk["text"])
+
+        score = cosine_similarity(
+            query_embedding,
+            chunk_embedding,
+        )
+
+        if score >= min_score:
+            results.append({
+                "chunk_id": chunk["chunk_id"],
+                "page": chunk["page"],
+                "text": chunk["text"],
+                "score": score,
+            })
+
+    results.sort(
+        key=lambda item: item["score"],
+        reverse=True,
+    )
+
+    return results[:top_k]
+
