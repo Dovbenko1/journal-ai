@@ -10,3 +10,6 @@ class EmbeddingService:
 
     def encode(self, text: str):
         return self.model.encode(text)
+
+    def encode_many(self, texts: list[str]):
+        return self.model.encode(texts)
