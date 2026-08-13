@@ -23,11 +23,13 @@ def semantic_search(
 ):
     query_embedding = embedding_service.encode(query)
 
+    texts = [chunk["text"] for chunk in chunks]
+
+    chunk_embeddings = embedding_service.encode_many(texts)
+
     results = []
 
-    for chunk in chunks:
-        chunk_embedding = embedding_service.encode(chunk["text"])
-
+    for chunk, chunk_embedding in zip(chunks, chunk_embeddings):
         score = cosine_similarity(
             query_embedding,
             chunk_embedding,
@@ -47,4 +49,3 @@ def semantic_search(
     )
 
     return results[:top_k]
-

@@ -22,13 +22,13 @@ from app.semantic_search import semantic_search
 
 class FakeEmbeddingService:
     def encode(self, text):
-        if "Apple" in text:
-            return [1, 0, 0]
-
         if "technology" in text:
             return [0.9, 0.1, 0]
 
         return [0, 1, 0]
+
+    def encode_many(self, texts):
+        return [self.encode(text) for text in texts]
 
 
 def test_semantic_search_returns_sorted_results():
@@ -102,7 +102,6 @@ def test_semantic_search_filters_low_scores():
             "text": "Low score text",
         },
     ]
-
     class FakeEmbeddingService:
         def encode(self, text):
             if text == "query":
@@ -112,6 +111,10 @@ def test_semantic_search_filters_low_scores():
                 return [0.9, 0.1, 0]
 
             return [0, 1, 0]
+
+        def encode_many(self, texts):
+            return [self.encode(text) for text in texts]
+
 
     service = FakeEmbeddingService()
 
@@ -125,3 +128,42 @@ def test_semantic_search_filters_low_scores():
 
     assert len(results) == 1
     assert results[0]["chunk_id"] == 1
+
+
+def test_semantic_search_uses_batch_encoding():
+    class BatchEmbeddingService:
+        def __init__(self):
+            self.encode_called = False
+            self.encode_many_called = False
+
+        def encode(self, text):
+            self.encode_called = True
+            return [1, 0, 0]
+
+        def encode_many(self, texts):
+            self.encode_many_called = True
+            return [[1, 0, 0] for _ in texts]
+
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 1,
+            "text": "Apple technology",
+        },
+        {
+            "chunk_id": 2,
+            "page": 2,
+            "text": "Python programming",
+        },
+    ]
+
+    service = BatchEmbeddingService()
+
+    semantic_search(
+        chunks,
+        "technology",
+        service,
+    )
+
+    assert service.encode_called
+    assert service.encode_many_called
