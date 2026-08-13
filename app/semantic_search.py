@@ -1,4 +1,3 @@
-
 import numpy as np
 
 
@@ -18,14 +17,11 @@ def semantic_search(
     chunks,
     query,
     embedding_service,
+    chunk_embeddings,
     top_k=5,
     min_score=0.45,
 ):
     query_embedding = embedding_service.encode(query)
-
-    texts = [chunk["text"] for chunk in chunks]
-
-    chunk_embeddings = embedding_service.encode_many(texts)
 
     results = []
 

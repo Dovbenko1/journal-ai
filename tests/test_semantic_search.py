@@ -47,12 +47,17 @@ def test_semantic_search_returns_sorted_results():
 
     service = FakeEmbeddingService()
 
+    chunk_embeddings = service.encode_many(
+    [chunk["text"] for chunk in chunks]
+)
+
     results = semantic_search(
-    chunks,
-    "technology",
-    service,
-    top_k=2,
-    min_score=0.0,
+        chunks,
+        "technology",
+        service,
+        chunk_embeddings,
+        top_k=2,
+        min_score=0.0,
 )
 
     assert len(results) == 2
@@ -77,13 +82,21 @@ def test_semantic_search_filters_low_score_results():
 
     service = FakeEmbeddingService()
 
+
+    chunk_embeddings = service.encode_many(
+    [chunk["text"] for chunk in chunks]
+)
+
     results = semantic_search(
         chunks,
         "technology",
         service,
+        chunk_embeddings,
         top_k=5,
         min_score=0.95,
-    )
+)
+
+   
 
     assert len(results) == 1
     assert results[0]["chunk_id"] == 1
@@ -118,31 +131,31 @@ def test_semantic_search_filters_low_scores():
 
     service = FakeEmbeddingService()
 
+    chunk_embeddings = service.encode_many(
+    [chunk["text"] for chunk in chunks]
+)
+
     results = semantic_search(
         chunks,
         "query",
         service,
+        chunk_embeddings,
         top_k=5,
         min_score=0.5,
-    )
+)
 
     assert len(results) == 1
     assert results[0]["chunk_id"] == 1
 
 
-def test_semantic_search_uses_batch_encoding():
-    class BatchEmbeddingService:
+def test_semantic_search_uses_provided_embeddings():
+    class FakeEmbeddingService:
         def __init__(self):
             self.encode_called = False
-            self.encode_many_called = False
 
         def encode(self, text):
             self.encode_called = True
             return [1, 0, 0]
-
-        def encode_many(self, texts):
-            self.encode_many_called = True
-            return [[1, 0, 0] for _ in texts]
 
     chunks = [
         {
@@ -157,13 +170,18 @@ def test_semantic_search_uses_batch_encoding():
         },
     ]
 
-    service = BatchEmbeddingService()
+    service = FakeEmbeddingService()
+
+    chunk_embeddings = [
+        [1, 0, 0],
+        [0, 1, 0],
+    ]
 
     semantic_search(
         chunks,
         "technology",
         service,
+        chunk_embeddings,
     )
 
     assert service.encode_called
-    assert service.encode_many_called
