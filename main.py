@@ -5,6 +5,7 @@ from fastapi import FastAPI, File, UploadFile
 from pydantic import BaseModel
 
 from app.document_processor import split_text_with_page_numbers
+from app.document_store import DocumentStore
 from app.embedding_service import EmbeddingService
 from app.semantic_search import semantic_search
 
@@ -12,9 +13,7 @@ from app.semantic_search import semantic_search
 app = FastAPI()
 
 embedding_service = EmbeddingService()
-
-document_chunks = []
-document_embeddings = []
+document_store = DocumentStore()
 
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -53,22 +52,19 @@ async def upload_document(file: UploadFile = File(...)):
 
     document.close()
 
-    document_chunks.clear()
-
-    document_chunks.extend(
-        split_text_with_page_numbers(pages)
-        )
-
-    document_embeddings.clear()
+    chunks = split_text_with_page_numbers(pages)
 
     texts = [
         chunk["text"]
-        for chunk in document_chunks
+        for chunk in chunks
     ]
 
-    document_embeddings.extend(
-            embedding_service.encode_many(texts)
-            )
+    embeddings = embedding_service.encode_many(texts)
+
+    document_store.save(
+        chunks,
+        embeddings,
+    )
 
     return {
         "status": "uploaded",
@@ -85,13 +81,13 @@ class SearchRequest(BaseModel):
 @app.post("/documents/search")
 def search_documents(request: SearchRequest):
     results = semantic_search(
-        document_chunks,
+        document_store.get_chunks(),
         request.query,
         embedding_service,
-        document_embeddings,
+        document_store.get_embeddings(),
         top_k=5,
         min_score=0.45,
-)
+    )
 
     return {
         "query": request.query,
