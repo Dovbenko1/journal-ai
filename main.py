@@ -1,4 +1,6 @@
 from pathlib import Path
+from app.llm_service import LLMService
+from app.rag_service import RAGService
 
 import pymupdf
 from fastapi import FastAPI, File, UploadFile
@@ -14,6 +16,14 @@ app = FastAPI()
 
 embedding_service = EmbeddingService()
 document_store = DocumentStore()
+
+llm_service = LLMService()
+
+rag_service = RAGService(
+    embedding_service=embedding_service,
+    document_store=document_store,
+    llm_service=llm_service,
+)
 
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -93,3 +103,14 @@ def search_documents(request: SearchRequest):
         "query": request.query,
         "results": results,
     }
+
+
+@app.post("/documents/ask")
+def ask_question(request: SearchRequest):
+    result = rag_service.answer_question(
+        request.query,
+        top_k=5,
+        min_score=0.45,
+    )
+
+    return result
