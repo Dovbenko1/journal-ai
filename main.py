@@ -1,6 +1,4 @@
 from pathlib import Path
-from app.llm_service import LLMService
-from app.rag_service import RAGService
 
 import pymupdf
 from fastapi import FastAPI, File, UploadFile
@@ -9,6 +7,8 @@ from pydantic import BaseModel
 from app.document_processor import split_text_with_page_numbers
 from app.document_store import DocumentStore
 from app.embedding_service import EmbeddingService
+from app.llm_service import LLMService
+from app.rag_service import RAGService
 from app.semantic_search import semantic_search
 
 
@@ -16,7 +16,6 @@ app = FastAPI()
 
 embedding_service = EmbeddingService()
 document_store = DocumentStore()
-
 llm_service = LLMService()
 
 rag_service = RAGService(
@@ -88,6 +87,10 @@ class SearchRequest(BaseModel):
     query: str
 
 
+class AskRequest(BaseModel):
+    query: str
+
+
 @app.post("/documents/search")
 def search_documents(request: SearchRequest):
     results = semantic_search(
@@ -106,11 +109,9 @@ def search_documents(request: SearchRequest):
 
 
 @app.post("/documents/ask")
-def ask_question(request: SearchRequest):
-    result = rag_service.answer_question(
+def ask_question(request: AskRequest):
+    return rag_service.answer_question(
         request.query,
         top_k=5,
         min_score=0.45,
     )
-
-    return result
