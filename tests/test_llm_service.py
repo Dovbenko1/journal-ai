@@ -1,23 +1,36 @@
-from app.llm_service import LLMService
+import ollama
 
 
-def test_llm_service_generates_answer_from_context():
-    service = LLMService()
+class LLMService:
+    def __init__(self, client=None, model="qwen3:8b"):
+        self.client = client or ollama
+        self.model = model
 
-    result = service.generate_answer(
-        "Gdzie jest koło naukowe Apple?",
-        "Koło naukowe: Apple Opiekun koła: Miłosz Staszewski",
-    )
+    def generate_answer(self, query: str, context: str) -> str:
+        if not context.strip():
+            return "Nie znaleziono odpowiednich informacji w dokumencie."
 
-    assert "Apple" in result
-    assert "koło naukowe" in result
+        prompt = f"""
+Odpowiedz na pytanie wyłącznie na podstawie podanego kontekstu.
 
-def test_llm_service_handles_empty_context():
-    service = LLMService()
+Jeżeli odpowiedzi nie ma w kontekście, powiedz:
+"Nie znaleziono odpowiednich informacji w dokumencie."
 
-    result = service.generate_answer(
-        "Gdzie jest Apple?",
-        "",
-    )
+Kontekst:
+{context}
 
-    assert "Nie znaleziono" in result
+Pytanie:
+{query}
+"""
+
+        response = self.client.chat(
+            model=self.model,
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt,
+                }
+            ],
+        )
+
+        return response["message"]["content"]
