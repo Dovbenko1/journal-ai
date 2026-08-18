@@ -2,7 +2,7 @@ import ollama
 
 
 class LLMService:
-    def __init__(self, client=None, model="qwen3:8b"):
+    def __init__(self, client=None, model="qwen3:4b"):
         self.client = client or ollama
         self.model = model
 
