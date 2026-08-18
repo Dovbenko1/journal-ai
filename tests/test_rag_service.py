@@ -84,3 +84,27 @@ def test_rag_service_includes_page_numbers_in_context():
 
     assert "[Page 1]" in llm_service.context
     assert "Apple is a technology club." in llm_service.context
+
+
+class NoMatchEmbeddingService:
+    def encode(self, text):
+        return [0, 0, 1]
+
+
+def test_rag_service_handles_no_search_results():
+    llm_service = FakeLLMService()
+
+    rag_service = RAGService(
+        embedding_service=NoMatchEmbeddingService(),
+        document_store=FakeDocumentStore(),
+        llm_service=llm_service,
+    )
+
+    result = rag_service.answer_question(
+        "completely unrelated question",
+        top_k=5,
+        min_score=0.5,
+    )
+
+    assert result["sources"] == []
+    assert llm_service.context == ""
