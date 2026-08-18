@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pymupdf
-from fastapi import FastAPI, File, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.document_processor import split_text_with_page_numbers
@@ -110,8 +110,14 @@ def search_documents(request: SearchRequest):
 
 @app.post("/documents/ask")
 def ask_question(request: AskRequest):
-    return rag_service.answer_question(
-        request.query,
-        top_k=5,
-        min_score=0.45,
-    )
+    try:
+        return rag_service.answer_question(
+            request.query,
+            top_k=5,
+            min_score=0.45,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc),
+        ) from exc

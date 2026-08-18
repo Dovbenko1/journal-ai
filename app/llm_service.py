@@ -16,6 +16,7 @@ Odpowiadaj na pytanie wyłącznie na podstawie podanego kontekstu.
 Jeżeli odpowiedzi nie ma w kontekście, napisz:
 "Nie znaleziono odpowiedzi w dokumencie."
 
+Nie wymyślaj informacji.
 Odpowiadaj krótko i konkretnie.
 
 Kontekst:
@@ -25,14 +26,19 @@ Pytanie:
 {query}
 """
 
-        response = self.client.chat(
-            model=self.model,
-            messages=[
-                {
-                    "role": "user",
-                    "content": prompt,
-                }
-            ],
-        )
+        try:
+            response = self.client.chat(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": prompt,
+                    }
+                ],
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                "LLM service is unavailable."
+            ) from exc
 
         return response["message"]["content"]
