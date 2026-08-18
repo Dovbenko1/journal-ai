@@ -185,3 +185,48 @@ def test_semantic_search_uses_provided_embeddings():
     )
 
     assert service.encode_called
+
+def test_semantic_search_removes_duplicate_text():
+    class FakeEmbeddingService:
+        def encode(self, text):
+            return [1, 0, 0]
+
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 1,
+            "text": "Koło naukowe Apple",
+        },
+        {
+            "chunk_id": 2,
+            "page": 2,
+            "text": "Koło naukowe Apple",
+        },
+        {
+            "chunk_id": 3,
+            "page": 3,
+            "text": "Python programming",
+        },
+    ]
+
+    chunk_embeddings = [
+        [0.9, 0.1, 0],
+        [0.8, 0.2, 0],
+        [0, 1, 0],
+    ]
+
+    service = FakeEmbeddingService()
+
+    results = semantic_search(
+        chunks,
+        "Apple",
+        service,
+        chunk_embeddings,
+        top_k=5,
+        min_score=0.0,
+    )
+
+    texts = [result["text"] for result in results]
+
+    assert texts.count("Koło naukowe Apple") == 1
+    assert len(results) == 2

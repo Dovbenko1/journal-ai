@@ -23,7 +23,7 @@ def semantic_search(
 ):
     query_embedding = embedding_service.encode(query)
 
-    results = []
+    results_by_text = {}
 
     for chunk, chunk_embedding in zip(chunks, chunk_embeddings):
         score = cosine_similarity(
@@ -31,13 +31,24 @@ def semantic_search(
             chunk_embedding,
         )
 
-        if score >= min_score:
-            results.append({
-                "chunk_id": chunk["chunk_id"],
-                "page": chunk["page"],
-                "text": chunk["text"],
-                "score": score,
-            })
+        if score < min_score:
+            continue
+
+        text = chunk["text"].strip()
+
+        result = {
+            "chunk_id": chunk["chunk_id"],
+            "page": chunk["page"],
+            "text": chunk["text"],
+            "score": score,
+        }
+
+        existing = results_by_text.get(text)
+
+        if existing is None or score > existing["score"]:
+            results_by_text[text] = result
+
+    results = list(results_by_text.values())
 
     results.sort(
         key=lambda item: item["score"],
