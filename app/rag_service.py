@@ -26,7 +26,7 @@ class RAGService:
         )
 
         context = "\n\n".join(
-            result["text"]
+            f"[Page {result['page']}]\n{result['text']}"
             for result in results
         )
 

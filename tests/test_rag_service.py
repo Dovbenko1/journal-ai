@@ -66,3 +66,21 @@ def test_rag_service_generates_answer_from_search_results():
 
     assert llm_service.query == "technology"
     assert "Apple is a technology club." in llm_service.context
+
+def test_rag_service_includes_page_numbers_in_context():
+    llm_service = FakeLLMService()
+
+    rag_service = RAGService(
+        embedding_service=FakeEmbeddingService(),
+        document_store=FakeDocumentStore(),
+        llm_service=llm_service,
+    )
+
+    rag_service.answer_question(
+        "technology",
+        top_k=1,
+        min_score=0.5,
+    )
+
+    assert "[Page 1]" in llm_service.context
+    assert "Apple is a technology club." in llm_service.context
