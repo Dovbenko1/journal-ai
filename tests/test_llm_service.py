@@ -40,13 +40,17 @@ from app.llm_service import LLMService
 
 
 class FakeClient:
+    def __init__(self):
+        self.last_messages = None
+
     def chat(self, model, messages):
+        self.last_messages = messages
+
         return {
             "message": {
                 "content": "Miłosz Staszewski"
             }
         }
-
 
 class FailingClient:
     def chat(self, model, messages):
@@ -86,3 +90,19 @@ def test_llm_service_handles_client_error():
         assert False
     except RuntimeError as exc:
         assert str(exc) == "LLM service is unavailable."
+
+
+def test_llm_service_instructs_model_not_to_invent_answers():
+    fake_client = FakeClient()
+    service = LLMService(client=fake_client)
+
+    service.generate_answer(
+        "Kto jest dyrektorem?",
+        "[Page 1]\nKoło naukowe Apple prowadzi Miłosz Staszewski.",
+    )
+
+    prompt = fake_client.last_messages[0]["content"]
+
+    assert "Nie wymyślaj informacji." in prompt
+    assert "Nie znaleziono odpowiedzi w dokumencie." in prompt
+    assert "wyłącznie na podstawie podanego kontekstu" in prompt
