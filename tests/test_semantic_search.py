@@ -230,3 +230,143 @@ def test_semantic_search_removes_duplicate_text():
 
     assert texts.count("Koło naukowe Apple") == 1
     assert len(results) == 2
+
+def test_semantic_search_finds_exact_text_even_with_low_semantic_score():
+    class FakeEmbeddingService:
+        def encode(self, text):
+            if text == "Wriggers":
+                return [1, 0, 0]
+
+            return [0, 1, 0]
+
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 10,
+            "text": "\nWriggers",
+        },
+        {
+            "chunk_id": 2,
+            "page": 11,
+            "text": "Completely unrelated text",
+        },
+    ]
+
+    chunk_embeddings = [
+        [0, 1, 0],
+        [0, 1, 0],
+    ]
+
+    service = FakeEmbeddingService()
+
+    results = semantic_search(
+        chunks,
+        "Wriggers",
+        service,
+        chunk_embeddings,
+        top_k=5,
+        min_score=0.95,
+    )
+
+    assert len(results) == 1
+    assert results[0]["chunk_id"] == 1
+    assert results[0]["text"] == "\nWriggers"
+
+
+def test_semantic_search_normalizes_whitespace_for_exact_match():
+    class FakeEmbeddingService:
+        def encode(self, text):
+            return [1, 0, 0]
+
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 1,
+            "text": "\n\nJan\nWriggers   Berlin\n",
+        },
+    ]
+
+    chunk_embeddings = [
+        [0, 1, 0],
+    ]
+
+    service = FakeEmbeddingService()
+
+    results = semantic_search(
+        chunks,
+        "Jan Wriggers Berlin",
+        service,
+        chunk_embeddings,
+        top_k=5,
+        min_score=0.99,
+    )
+
+    assert len(results) == 1
+    assert results[0]["chunk_id"] == 1
+
+
+def test_semantic_search_exact_match_is_case_insensitive():
+    class FakeEmbeddingService:
+        def encode(self, text):
+            return [1, 0, 0]
+
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 1,
+            "text": "Apple Research Center",
+        },
+    ]
+
+    chunk_embeddings = [
+        [0, 1, 0],
+    ]
+
+    service = FakeEmbeddingService()
+
+    results = semantic_search(
+        chunks,
+        "apple research center",
+        service,
+        chunk_embeddings,
+        top_k=5,
+        min_score=0.99,
+    )
+
+    assert len(results) == 1
+    assert results[0]["chunk_id"] == 1
+
+
+def test_semantic_search_keeps_semantic_matching():
+    class FakeEmbeddingService:
+        def encode(self, text):
+            if text == "Who supervises the club?":
+                return [1, 0, 0]
+
+            return [0, 1, 0]
+
+    chunks = [
+        {
+            "chunk_id": 1,
+            "page": 1,
+            "text": "The scientific club is supervised by Wiktor Ziętara.",
+        },
+    ]
+
+    chunk_embeddings = [
+        [0.95, 0.05, 0],
+    ]
+
+    service = FakeEmbeddingService()
+
+    results = semantic_search(
+        chunks,
+        "Who supervises the club?",
+        service,
+        chunk_embeddings,
+        top_k=5,
+        min_score=0.9,
+    )
+
+    assert len(results) == 1
+    assert results[0]["chunk_id"] == 1
