@@ -11,20 +11,36 @@ class LLMService:
             return "Nie znaleziono odpowiednich informacji w dokumencie."
 
         prompt = f"""
-Odpowiadaj na pytanie wyłącznie na podstawie podanego kontekstu.
+    You are a document question-answering assistant.
 
-Jeżeli odpowiedzi nie ma w kontekście, napisz:
-"Nie znaleziono odpowiedzi w dokumencie."
+    Answer the user's question ONLY using the provided document context.
 
-Nie wymyślaj informacji.
-Odpowiadaj krótko i konkretnie.
+    Rules:
+    - Use ONLY information explicitly present in the document context.
+    - Do not use outside knowledge.
+    - Do not invent, assume, or infer facts that are not explicitly stated.
+    - First identify the exact information requested by the question.
+    - Prefer exact facts and direct statements from the context.
+    - Never replace a specific answer with a vague or general summary.
+    - If the context contains the exact name, place, organization, date, number,
+    or other fact requested by the user, use that exact information.
+    - If the question asks "who", provide the person's name.
+    - If the question asks "where", provide the specific location.
+    - If the question asks "when", provide the date or time.
+    - If the question asks "what", provide the specific thing described in the context.
+    - Answer exactly what the question asks.
+    - Do not add unrelated information from the context.
+    - If the answer cannot be found in the context, say:
+        "Nie znaleziono odpowiedzi w dokumencie."
+    - Answer in the same language as the user's question.
+    - Keep the answer short and concrete.
 
-Kontekst:
-{context}
+    DOCUMENT CONTEXT:
+    {context}
 
-Pytanie:
-{query}
-"""
+    USER QUESTION:
+    {query}
+    """
 
         try:
             response = self.client.chat(
@@ -41,4 +57,4 @@ Pytanie:
                 "LLM service is unavailable."
             ) from exc
 
-        return response["message"]["content"]
+        return response["message"]["content"].strip()
