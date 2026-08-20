@@ -98,8 +98,8 @@ def search_documents(request: SearchRequest):
         request.query,
         embedding_service,
         document_store.get_embeddings(),
-        top_k=5,
-        min_score=0.45,
+        top_k=10,
+        min_score=0.0,
     )
 
     return {
@@ -114,7 +114,7 @@ def ask_question(request: AskRequest):
         return rag_service.answer_question(
             request.query,
             top_k=5,
-            min_score=0.45,
+            candidate_k=20,
         )
     except RuntimeError as exc:
         raise HTTPException(
