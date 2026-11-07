@@ -62,6 +62,7 @@ def semantic_search(
             continue
 
         result = {
+            "document": chunk.get("document"),
             "chunk_id": chunk["chunk_id"],
             "page": chunk["page"],
             "text": text,

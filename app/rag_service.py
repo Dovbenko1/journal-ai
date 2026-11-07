@@ -3,6 +3,15 @@ import time
 from app.semantic_search import semantic_search
 
 
+def format_source(result):
+    header = f"[Page {result['page']}]"
+
+    if result.get("document"):
+        header = f"[Document: {result['document']}] {header}"
+
+    return f"{header}\n{result['text']}"
+
+
 class RAGService:
     def __init__(
         self,
@@ -22,9 +31,11 @@ class RAGService:
         top_k: int = 5,
         candidate_k: int = 20,
         min_score: float = 0.0,
+        document: str | None = None,
     ):
-        chunks = self.document_store.get_chunks()
-        embeddings = self.document_store.get_embeddings()
+        # document=None — поиск по всем загруженным документам.
+        chunks = self.document_store.get_chunks(document)
+        embeddings = self.document_store.get_embeddings(document)
 
         # Этап 1: быстрый отбор кандидатов по embeddings (bi-encoder).
         search_start = time.perf_counter()
@@ -55,7 +66,7 @@ class RAGService:
         rerank_time = time.perf_counter() - rerank_start
 
         context = "\n\n".join(
-            f"[Page {result['page']}]\n{result['text']}"
+            format_source(result)
             for result in results
         )
 

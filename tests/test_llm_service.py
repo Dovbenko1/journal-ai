@@ -5,8 +5,9 @@ class FakeClient:
     def __init__(self):
         self.last_messages = None
 
-    def chat(self, model, messages):
+    def chat(self, model, messages, **kwargs):
         self.last_messages = messages
+        self.last_kwargs = kwargs
 
         return {
             "message": {
@@ -16,7 +17,7 @@ class FakeClient:
 
 
 class FailingClient:
-    def chat(self, model, messages):
+    def chat(self, model, messages, **kwargs):
         raise Exception("Ollama is unavailable")
 
 
@@ -88,3 +89,26 @@ def test_llm_service_prompt_is_not_tied_to_a_specific_document():
     prompt = fake_client.last_messages[0]["content"]
 
     assert "Renault" not in prompt
+
+
+def test_llm_service_disables_thinking():
+    fake_client = FakeClient()
+    service = LLMService(client=fake_client)
+
+    service.generate_answer("Pytanie?", "[Page 1]\nKontekst.")
+
+    assert fake_client.last_kwargs["think"] is False
+
+
+def test_llm_service_strips_think_block():
+    class ThinkingClient:
+        def chat(self, model, messages, **kwargs):
+            return {
+                "message": {
+                    "content": "<think>\nlong reasoning\n</think>\n\nOdpowiedź"
+                }
+            }
+
+    service = LLMService(client=ThinkingClient())
+
+    assert service.generate_answer("Pytanie?", "Kontekst.") == "Odpowiedź"

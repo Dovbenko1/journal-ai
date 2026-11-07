@@ -1,10 +1,10 @@
+import shutil
 from pathlib import Path
 
-import pymupdf
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from app.document_processor import split_text_with_page_numbers
+from app.document_processor import extract_pages, split_text_with_page_numbers
 from app.document_store import DocumentStore
 from app.embedding_service import EmbeddingService
 from app.llm_service import LLMService
@@ -13,7 +13,16 @@ from app.reranker import Reranker
 from app.semantic_search import semantic_search
 
 
-app = FastAPI()
+# Минимальная косинусная близость фрагмента к вопросу (до reranker).
+# Порог намеренно выключен: эксперимент (search_experiment.py) показал,
+# что оценки релевантных и нерелевантных вопросов пересекаются.
+# Например, "Who are the authors of the paper?" нужен фрагмент со
+# score 0.115, а нерелевантный "historia Polski w XIX wieku" даёт 0.52.
+# Любой порог выше ~0.1 отрезал бы правильные фрагменты ещё до reranker.
+# Отказ на вопросы не по теме обеспечивает инструкция в промпте LLM.
+MIN_SCORE = 0.0
+
+app = FastAPI(title="Journal AI")
 
 embedding_service = EmbeddingService()
 document_store = DocumentStore()
@@ -36,73 +45,109 @@ def root():
     return {"message": "Journal AI is running"}
 
 
+# Обычный def (не async): извлечение текста и расчёт embeddings —
+# тяжёлые синхронные операции. FastAPI выполнит такой обработчик
+# в отдельном потоке и не заблокирует остальные запросы.
 @app.post("/documents/upload")
-async def upload_document(file: UploadFile = File(...)):
-    if not file.filename.lower().endswith(".pdf"):
-        return {
-            "status": "error",
-            "message": "Only PDF files are allowed"
-        }
+def upload_document(file: UploadFile = File(...)):
+    # Берём только имя файла без пути, чтобы имя вида
+    # "../../x.pdf" не позволило записать файл вне uploads/.
+    filename = Path(file.filename or "").name
 
-    file_path = UPLOAD_DIR / file.filename
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are allowed.",
+        )
+
+    file_path = UPLOAD_DIR / filename
 
     with file_path.open("wb") as buffer:
-        while chunk := await file.read(1024 * 1024):
-            buffer.write(chunk)
+        shutil.copyfileobj(file.file, buffer)
 
-    document = pymupdf.open(file_path)
+    try:
+        pages = extract_pages(file_path)
+    except Exception as exc:
+        file_path.unlink(missing_ok=True)
 
-    pages = []
-
-    for page_number, page in enumerate(document, start=1):
-        text = page.get_text()
-
-        pages.append({
-            "page": page_number,
-            "text": text
-        })
-
-    document.close()
+        raise HTTPException(
+            status_code=400,
+            detail="The file is not a valid PDF.",
+        ) from exc
 
     chunks = split_text_with_page_numbers(pages)
 
-    texts = [
-        chunk["text"]
-        for chunk in chunks
-    ]
+    if not chunks:
+        file_path.unlink(missing_ok=True)
 
-    embeddings = embedding_service.encode_many(texts)
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "No text found in the PDF. "
+                "It may be a scanned document without a text layer."
+            ),
+        )
+
+    embeddings = embedding_service.encode_many(
+        [chunk["text"] for chunk in chunks]
+    )
 
     document_store.save(
+        filename,
         chunks,
         embeddings,
     )
 
     return {
         "status": "uploaded",
-        "filename": file.filename,
+        "filename": filename,
         "pages": len(pages),
-        "content": pages
+        "chunks": len(chunks),
     }
+
+
+@app.get("/documents")
+def list_documents():
+    return {"documents": document_store.list_documents()}
+
+
+@app.delete("/documents/{filename}")
+def delete_document(filename: str):
+    filename = Path(filename).name
+
+    if not document_store.get_chunks(filename):
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found.",
+        )
+
+    document_store.delete_document(filename)
+    (UPLOAD_DIR / filename).unlink(missing_ok=True)
+
+    return {"status": "deleted", "filename": filename}
 
 
 class SearchRequest(BaseModel):
     query: str
+    # None — искать по всем документам.
+    document: str | None = None
 
 
 class AskRequest(BaseModel):
     query: str
+    # None — искать по всем документам.
+    document: str | None = None
 
 
 @app.post("/documents/search")
 def search_documents(request: SearchRequest):
     results = semantic_search(
-        document_store.get_chunks(),
+        document_store.get_chunks(request.document),
         request.query,
         embedding_service,
-        document_store.get_embeddings(),
+        document_store.get_embeddings(request.document),
         top_k=10,
-        min_score=0.0,
+        min_score=MIN_SCORE,
     )
 
     return {
@@ -118,6 +163,8 @@ def ask_question(request: AskRequest):
             request.query,
             top_k=5,
             candidate_k=20,
+            min_score=MIN_SCORE,
+            document=request.document,
         )
     except RuntimeError as exc:
         raise HTTPException(

@@ -22,7 +22,7 @@ class FakeLLMService:
 
 
 class FakeDocumentStore:
-    def get_chunks(self):
+    def get_chunks(self, document=None):
         return [
             {
                 "chunk_id": 1,
@@ -36,7 +36,7 @@ class FakeDocumentStore:
             },
         ]
 
-    def get_embeddings(self):
+    def get_embeddings(self, document=None):
         return [
             [1, 0, 0],
             [0, 1, 0],

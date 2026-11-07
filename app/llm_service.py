@@ -1,4 +1,9 @@
+import re
+
 import ollama
+
+
+THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 
 class LLMService:
@@ -53,10 +58,19 @@ ANSWER:
                         "content": prompt,
                     }
                 ],
+                # Qwen3 по умолчанию сначала "рассуждает", что сильно
+                # замедляет ответ. Для коротких ответов по документу
+                # рассуждения не нужны.
+                think=False,
             )
         except Exception as exc:
             raise RuntimeError(
                 "LLM service is unavailable."
             ) from exc
 
-        return response["message"]["content"].strip()
+        answer = response["message"]["content"]
+
+        # На случай, если модель всё же вернула блок рассуждений.
+        answer = THINK_BLOCK.sub("", answer)
+
+        return answer.strip()
