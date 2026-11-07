@@ -1,15 +1,27 @@
+import os
 import re
 
 import ollama
 
 
+# Instruct-версия Qwen3 отвечает сразу, без рассуждений.
+# Тег "qwen3:4b" в Ollama указывает на Qwen3-4B-Thinking-2507:
+# эта модель рассуждает всегда (думать её заставляет шаблон, и
+# think=False на неё не действует), из-за чего ответ на CPU
+# занимает минуты. Модель можно сменить переменной OLLAMA_MODEL.
+DEFAULT_MODEL = "qwen3:4b-instruct"
+
+# Ограничение длины ответа в токенах. Ответы короткие, поэтому лимит
+# только страхует от "разговорившейся" модели на медленном CPU.
+MAX_ANSWER_TOKENS = 512
+
 THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 
 class LLMService:
-    def __init__(self, client=None, model="qwen3:4b"):
+    def __init__(self, client=None, model=None):
         self.client = client or ollama
-        self.model = model
+        self.model = model or os.getenv("OLLAMA_MODEL", DEFAULT_MODEL)
 
     def generate_answer(self, query: str, context: str) -> str:
         if not context.strip():
@@ -58,10 +70,7 @@ ANSWER:
                         "content": prompt,
                     }
                 ],
-                # Qwen3 по умолчанию сначала "рассуждает", что сильно
-                # замедляет ответ. Для коротких ответов по документу
-                # рассуждения не нужны.
-                think=False,
+                options={"num_predict": MAX_ANSWER_TOKENS},
             )
         except Exception as exc:
             raise RuntimeError(

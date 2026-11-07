@@ -91,13 +91,25 @@ def test_llm_service_prompt_is_not_tied_to_a_specific_document():
     assert "Renault" not in prompt
 
 
-def test_llm_service_disables_thinking():
+def test_llm_service_limits_answer_length():
     fake_client = FakeClient()
     service = LLMService(client=fake_client)
 
     service.generate_answer("Pytanie?", "[Page 1]\nKontekst.")
 
-    assert fake_client.last_kwargs["think"] is False
+    assert fake_client.last_kwargs["options"]["num_predict"] == 512
+
+
+def test_llm_service_uses_instruct_model_by_default(monkeypatch):
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+
+    assert LLMService(client=FakeClient()).model == "qwen3:4b-instruct"
+
+
+def test_llm_service_model_can_be_set_by_env(monkeypatch):
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:8b")
+
+    assert LLMService(client=FakeClient()).model == "qwen3:8b"
 
 
 def test_llm_service_strips_think_block():
