@@ -7,7 +7,7 @@ client = TestClient(main.app)
 
 
 def test_ask_endpoint_returns_answer(monkeypatch):
-    def fake_answer_question(query, top_k, min_score):
+    def fake_answer_question(query, **kwargs):
         return {
             "query": query,
             "answer": "Miłosz Staszewski",
@@ -32,7 +32,7 @@ def test_ask_endpoint_returns_answer(monkeypatch):
 
 
 def test_ask_endpoint_returns_503_when_llm_unavailable(monkeypatch):
-    def fake_answer_question(query, top_k, min_score):
+    def fake_answer_question(query, **kwargs):
         raise RuntimeError("LLM service is unavailable.")
 
     monkeypatch.setattr(

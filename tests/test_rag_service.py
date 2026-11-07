@@ -108,3 +108,69 @@ def test_rag_service_handles_no_search_results():
 
     assert result["sources"] == []
     assert llm_service.context == ""
+
+class FakeReranker:
+    """Ставит наверх фрагмент про клуб, независимо от семантического score."""
+
+    def __init__(self):
+        self.called_with = None
+
+    def rerank(self, query, results, top_k=5):
+        self.called_with = (query, list(results), top_k)
+
+        reranked = sorted(
+            results,
+            key=lambda item: "club" not in item["text"],
+        )
+
+        return reranked[:top_k]
+
+
+class UnrelatedFirstEmbeddingService:
+    def encode(self, text):
+        # Семантически ближе второй (нерелевантный) фрагмент.
+        return [0, 1, 0]
+
+
+def test_rag_service_uses_reranker_order():
+    llm_service = FakeLLMService()
+    reranker = FakeReranker()
+
+    rag_service = RAGService(
+        embedding_service=UnrelatedFirstEmbeddingService(),
+        document_store=FakeDocumentStore(),
+        llm_service=llm_service,
+        reranker=reranker,
+    )
+
+    result = rag_service.answer_question(
+        "What is Apple?",
+        top_k=1,
+        candidate_k=2,
+    )
+
+    query, candidates, top_k = reranker.called_with
+
+    assert query == "What is Apple?"
+    assert len(candidates) == 2
+    assert top_k == 1
+    assert result["sources"][0]["chunk_id"] == 1
+    assert "Apple is a technology club." in llm_service.context
+
+
+def test_rag_service_without_reranker_keeps_semantic_order():
+    llm_service = FakeLLMService()
+
+    rag_service = RAGService(
+        embedding_service=UnrelatedFirstEmbeddingService(),
+        document_store=FakeDocumentStore(),
+        llm_service=llm_service,
+    )
+
+    result = rag_service.answer_question(
+        "What is Apple?",
+        top_k=1,
+        candidate_k=2,
+    )
+
+    assert result["sources"][0]["chunk_id"] == 2

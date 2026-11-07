@@ -9,6 +9,7 @@ from app.document_store import DocumentStore
 from app.embedding_service import EmbeddingService
 from app.llm_service import LLMService
 from app.rag_service import RAGService
+from app.reranker import Reranker
 from app.semantic_search import semantic_search
 
 
@@ -17,11 +18,13 @@ app = FastAPI()
 embedding_service = EmbeddingService()
 document_store = DocumentStore()
 llm_service = LLMService()
+reranker = Reranker()
 
 rag_service = RAGService(
     embedding_service=embedding_service,
     document_store=document_store,
     llm_service=llm_service,
+    reranker=reranker,
 )
 
 UPLOAD_DIR = Path("uploads")

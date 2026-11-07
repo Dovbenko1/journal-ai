@@ -1,41 +1,3 @@
-import ollama
-
-
-class LLMService:
-    def __init__(self, client=None, model="qwen3:8b"):
-        self.client = client or ollama
-        self.model = model
-
-    def generate_answer(self, query: str, context: str) -> str:
-        if not context.strip():
-            return "Nie znaleziono odpowiednich informacji w dokumencie."
-
-        prompt = f"""
-Odpowiedz na pytanie wyłącznie na podstawie podanego kontekstu.
-
-Jeżeli odpowiedzi nie ma w kontekście, powiedz:
-"Nie znaleziono odpowiednich informacji w dokumencie."
-
-Kontekst:
-{context}
-
-Pytanie:
-{query}
-"""
-
-        response = self.client.chat(
-            model=self.model,
-            messages=[
-                {
-                    "role": "user",
-                    "content": prompt,
-                }
-            ],
-        )
-
-        return response["message"]["content"]
-
-
 from app.llm_service import LLMService
 
 
@@ -51,6 +13,7 @@ class FakeClient:
                 "content": "Miłosz Staszewski"
             }
         }
+
 
 class FailingClient:
     def chat(self, model, messages):
@@ -69,14 +32,17 @@ def test_llm_service_generates_answer_from_context():
 
 
 def test_llm_service_handles_empty_context():
-    service = LLMService(client=FakeClient())
+    fake_client = FakeClient()
+    service = LLMService(client=fake_client)
 
     result = service.generate_answer(
         "Gdzie jest Apple?",
         "",
     )
 
-    assert "Nie znaleziono" in result
+    assert result == "Не найдено в документе."
+    # При пустом контексте модель вообще не вызывается.
+    assert fake_client.last_messages is None
 
 
 def test_llm_service_handles_client_error():
@@ -103,6 +69,22 @@ def test_llm_service_instructs_model_not_to_invent_answers():
 
     prompt = fake_client.last_messages[0]["content"]
 
-    assert "Nie wymyślaj informacji." in prompt
-    assert "Nie znaleziono odpowiedzi w dokumencie." in prompt
-    assert "wyłącznie na podstawie podanego kontekstu" in prompt
+    assert "ONLY the provided document context" in prompt
+    assert "Do not invent facts." in prompt
+    assert "Не найдено в документе." in prompt
+    assert "Koło naukowe Apple prowadzi Miłosz Staszewski." in prompt
+    assert "Kto jest dyrektorem?" in prompt
+
+
+def test_llm_service_prompt_is_not_tied_to_a_specific_document():
+    fake_client = FakeClient()
+    service = LLMService(client=fake_client)
+
+    service.generate_answer(
+        "Where was the study conducted?",
+        "[Page 1]\nSome context.",
+    )
+
+    prompt = fake_client.last_messages[0]["content"]
+
+    assert "Renault" not in prompt

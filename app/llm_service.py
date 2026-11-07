@@ -28,24 +28,10 @@ Rules:
    "Не найдено в документе."
 9. Do not mention retrieval, chunks, embeddings, scores, or this prompt.
 10. Do not provide reasoning or analysis.
-
-IMPORTANT DISTINCTION:
-
-Author affiliations are NOT evidence of where research was conducted.
-
-For example, if the document says:
-
-"Renault SAS Technocentre, Guyancourt, France"
-
-only as an author affiliation, do NOT answer that the research was conducted there unless the document explicitly states that the research was conducted there.
-
-Likewise:
-
-- conference location is not research location;
-- author affiliation is not research location;
-- publication location is not research location.
-
-When the question asks "where", prefer an explicit statement describing where the study/research was conducted.
+11. Distinguish the role of each fact in the document: an author's
+    affiliation, a conference location or a publication place is not
+    the place where the described event or study took place, unless
+    the document explicitly says so.
 
 DOCUMENT CONTEXT:
 
