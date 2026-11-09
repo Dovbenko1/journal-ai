@@ -1,3 +1,4 @@
+from app.llm_service import LLMService
 from app.rag_service import RAGService
 
 
@@ -174,3 +175,34 @@ def test_rag_service_without_reranker_keeps_semantic_order():
     )
 
     assert result["sources"][0]["chunk_id"] == 2
+
+
+def test_rag_service_reports_found_flag_and_timings():
+    rag_service = RAGService(
+        embedding_service=FakeEmbeddingService(),
+        document_store=FakeDocumentStore(),
+        llm_service=FakeLLMService(),
+    )
+
+    result = rag_service.answer_question("technology", top_k=1)
+
+    assert result["found"] is True
+    assert set(result["timings"]) == {"search", "rerank", "llm", "total"}
+
+
+def test_rag_service_marks_not_found_answer():
+    rag_service = RAGService(
+        embedding_service=NoMatchEmbeddingService(),
+        document_store=FakeDocumentStore(),
+        # Настоящий LLMService: при пустом контексте модель не вызывается.
+        llm_service=LLMService(client=object()),
+    )
+
+    result = rag_service.answer_question(
+        "completely unrelated question",
+        top_k=5,
+        min_score=0.5,
+    )
+
+    assert result["answer"] == "Not found in the document."
+    assert result["found"] is False

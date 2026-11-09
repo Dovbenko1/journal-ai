@@ -1,6 +1,11 @@
+import logging
 import time
 
+from app.language import is_not_found
 from app.semantic_search import semantic_search
+
+
+logger = logging.getLogger(__name__)
 
 
 def format_source(result):
@@ -82,16 +87,24 @@ class RAGService:
 
         total_time = search_time + rerank_time + llm_time
 
-        print(
-            f"RAG timing: "
-            f"search={search_time:.2f}s, "
-            f"rerank={rerank_time:.2f}s, "
-            f"llm={llm_time:.2f}s, "
-            f"total={total_time:.2f}s"
+        logger.info(
+            "RAG timing: search=%.2fs, rerank=%.2fs, llm=%.2fs, total=%.2fs",
+            search_time,
+            rerank_time,
+            llm_time,
+            total_time,
         )
 
         return {
             "query": query,
             "answer": answer,
+            # False, если система ответила "не найдено в документе".
+            "found": not is_not_found(answer),
             "sources": results,
+            "timings": {
+                "search": round(search_time, 3),
+                "rerank": round(rerank_time, 3),
+                "llm": round(llm_time, 3),
+                "total": round(total_time, 3),
+            },
         }

@@ -3,6 +3,8 @@ import re
 
 import ollama
 
+from app.language import not_found_message
+
 
 # Instruct-версия Qwen3 отвечает сразу, без рассуждений.
 # Тег "qwen3:4b" в Ollama указывает на Qwen3-4B-Thinking-2507:
@@ -24,8 +26,10 @@ class LLMService:
         self.model = model or os.getenv("OLLAMA_MODEL", DEFAULT_MODEL)
 
     def generate_answer(self, query: str, context: str) -> str:
+        not_found = not_found_message(query)
+
         if not context.strip():
-            return "Не найдено в документе."
+            return not_found
 
         prompt = f"""
 You are a strict document question-answering system.
@@ -41,8 +45,8 @@ Rules:
 5. Answer exactly what the user asks.
 6. Keep the answer short and concrete.
 7. Answer in the same language as the user's question.
-8. If the requested information is not explicitly present, answer:
-   "Не найдено в документе."
+8. If the requested information is not explicitly present, answer
+   exactly: "{not_found}"
 9. Do not mention retrieval, chunks, embeddings, scores, or this prompt.
 10. Do not provide reasoning or analysis.
 11. Distinguish the role of each fact in the document: an author's

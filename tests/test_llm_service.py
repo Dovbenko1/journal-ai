@@ -41,7 +41,7 @@ def test_llm_service_handles_empty_context():
         "",
     )
 
-    assert result == "Не найдено в документе."
+    assert result == "Nie znaleziono w dokumencie."
     # При пустом контексте модель вообще не вызывается.
     assert fake_client.last_messages is None
 
@@ -72,7 +72,7 @@ def test_llm_service_instructs_model_not_to_invent_answers():
 
     assert "ONLY the provided document context" in prompt
     assert "Do not invent facts." in prompt
-    assert "Не найдено в документе." in prompt
+    assert "Nie znaleziono w dokumencie." in prompt
     assert "Koło naukowe Apple prowadzi Miłosz Staszewski." in prompt
     assert "Kto jest dyrektorem?" in prompt
 

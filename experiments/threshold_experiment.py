@@ -6,7 +6,7 @@
 что лежит между оценками релевантных (expected=true) и нерелевантных
 (expected=false) вопросов.
 
-Запуск:  python search_experiment.py
+Запуск из корня проекта:  python -m experiments.threshold_experiment
 """
 
 import json

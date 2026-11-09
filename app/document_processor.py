@@ -97,10 +97,17 @@ def split_into_chunks(
 def split_text_with_page_numbers(
     pages: list[dict],
     chunk_size: int = 1000,
-    overlap: int = 200,
+    overlap: int = 0,
 ) -> list[dict]:
     """
     Разбивает страницы документа на chunks,
+
+    Значения по умолчанию выбраны по результатам
+    experiments/evaluate_retrieval.py: chunk_size=1000 без перекрытия
+    дал лучший MRR@5 (0.962 против 0.918 с перекрытием 200).
+    Фрагменты не выходят за границу страницы, поэтому перекрытие
+    помогает меньше, чем при разбиении сплошного текста.
+
     сохраняя номер исходной страницы.
     """
 
@@ -127,29 +134,3 @@ def split_text_with_page_numbers(
             chunk_id += 1
 
     return chunks
-
-
-def search_chunks(
-    chunks: list[dict],
-    query: str
-) -> list[dict]:
-    """
-    Ищет chunks, содержащие поисковый запрос.
-
-    Поиск выполняется без учёта регистра.
-    """
-
-    query = query.strip().lower()
-
-    if not query:
-        return []
-
-    results = []
-
-    for chunk in chunks:
-        text = chunk["text"].lower()
-
-        if query in text:
-            results.append(chunk)
-
-    return results

@@ -1,3 +1,4 @@
+import logging
 import shutil
 from pathlib import Path
 
@@ -14,13 +15,18 @@ from app.semantic_search import semantic_search
 
 
 # Минимальная косинусная близость фрагмента к вопросу (до reranker).
-# Порог намеренно выключен: эксперимент (search_experiment.py) показал,
+# Порог намеренно выключен: эксперимент (experiments/threshold_experiment.py) показал,
 # что оценки релевантных и нерелевантных вопросов пересекаются.
 # Например, "Who are the authors of the paper?" нужен фрагмент со
 # score 0.115, а нерелевантный "historia Polski w XIX wieku" даёт 0.52.
 # Любой порог выше ~0.1 отрезал бы правильные фрагменты ещё до reranker.
 # Отказ на вопросы не по теме обеспечивает инструкция в промпте LLM.
 MIN_SCORE = 0.0
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 
 app = FastAPI(title="Journal AI")
 
