@@ -183,3 +183,29 @@ def test_ask_passes_document_filter(monkeypatch):
     client.post("/documents/ask", json={"query": "Q?", "document": "a.pdf"})
 
     assert received["document"] == "a.pdf"
+
+
+def test_index_serves_web_interface():
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "Journal AI" in response.text
+
+
+def test_health_reports_model():
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["llm_model"]
+
+
+def test_upload_rejects_too_large_file(isolated_app, monkeypatch):
+    _, upload_dir = isolated_app
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 100)
+
+    response = upload("big.pdf", make_pdf("Some text") + b"0" * 200)
+
+    assert response.status_code == 413
+    assert not (upload_dir / "big.pdf").exists()

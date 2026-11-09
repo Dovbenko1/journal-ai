@@ -1,0 +1,21 @@
+[
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "pl", "question": "Kto jest opiekunem koła naukowego Apple?", "any": ["Staszewski"]},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "pl", "question": "Kto jest opiekunem koła KASBIT?", "any": ["Ziętara", "Zietara"]},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "pl", "question": "Ile semestrów trwa realizacja technicznego projektu?", "any": ["3", "trzy"]},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "pl", "question": "Jaka jest minimalna liczba stron pracy dyplomowej?", "any": ["60"]},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "ru", "question": "Кто руководит научным кружком Apple?", "any": ["Staszewski", "Сташевский"]},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "en", "question": "What is the minimum number of pages of the thesis?", "any": ["60"]},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "en", "question": "Who are the authors of the paper?", "all": ["Fatfouta", "Stal-Le Cardinal", "Royer"]},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "en", "question": "At which conference was the paper presented?", "any": ["ICED", "Engineering Design"]},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "en", "question": "Where was the empirical study conducted?", "any": ["automotive"]},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "en", "question": "What does QCTW stand for?", "all": ["Quality", "Cost", "Time", "Weight"]},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "en", "question": "How many project meetings were observed?", "any": ["3", "three"]},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "pl", "question": "Kim są autorzy artykułu?", "all": ["Fatfouta", "Stal-Le Cardinal", "Royer"]},
+
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "en", "question": "What simulation software was used?", "unanswerable": true},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "en", "question": "What is the capital of Australia?", "unanswerable": true},
+  {"document": "Empirical_Study_of_Car_Crash_Simulation_Analysis_w.pdf", "lang": "ru", "question": "Сколько стоил автомобиль, который тестировали?", "unanswerable": true},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "pl", "question": "Jaki jest przepis na pizzę?", "unanswerable": true},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "pl", "question": "Ile kosztuje czesne na tych studiach?", "unanswerable": true},
+  {"document": "Prezentacja_techniczny_projekt_semestr_1 (1).pdf", "lang": "ru", "question": "Кто победил на чемпионате мира по футболу?", "unanswerable": true}
+]

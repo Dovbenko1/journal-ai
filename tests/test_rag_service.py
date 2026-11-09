@@ -206,3 +206,26 @@ def test_rag_service_marks_not_found_answer():
 
     assert result["answer"] == "Not found in the document."
     assert result["found"] is False
+
+
+def test_rag_service_uses_custom_search_function():
+    calls = []
+
+    def fake_search(chunks, query, embedding_service, embeddings, top_k, min_score):
+        calls.append((query, top_k))
+        return [{"document": None, "chunk_id": 9, "page": 4, "text": "From custom search", "score": 1.0}]
+
+    llm_service = FakeLLMService()
+
+    rag_service = RAGService(
+        embedding_service=FakeEmbeddingService(),
+        document_store=FakeDocumentStore(),
+        llm_service=llm_service,
+        search_function=fake_search,
+    )
+
+    result = rag_service.answer_question("query", top_k=1, candidate_k=7)
+
+    assert calls == [("query", 7)]
+    assert result["sources"][0]["chunk_id"] == 9
+    assert "From custom search" in llm_service.context

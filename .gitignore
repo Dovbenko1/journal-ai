@@ -22,3 +22,5 @@ chroma_db/
 
 
 .env
+# Claude Code launch config
+.claude/

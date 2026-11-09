@@ -24,11 +24,14 @@ class RAGService:
         document_store,
         llm_service,
         reranker=None,
+        search_function=semantic_search,
     ):
         self.embedding_service = embedding_service
         self.document_store = document_store
         self.llm_service = llm_service
         self.reranker = reranker
+        # semantic_search или hybrid_search (семантика + BM25).
+        self.search_function = search_function
 
     def answer_question(
         self,
@@ -42,10 +45,11 @@ class RAGService:
         chunks = self.document_store.get_chunks(document)
         embeddings = self.document_store.get_embeddings(document)
 
-        # Этап 1: быстрый отбор кандидатов по embeddings (bi-encoder).
+        # Этап 1: быстрый отбор кандидатов
+        # (embeddings, при гибридном поиске ещё и BM25).
         search_start = time.perf_counter()
 
-        candidates = semantic_search(
+        candidates = self.search_function(
             chunks,
             query,
             self.embedding_service,

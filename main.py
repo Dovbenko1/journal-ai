@@ -1,17 +1,19 @@
 import logging
 import shutil
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.document_processor import extract_pages, split_text_with_page_numbers
 from app.document_store import DocumentStore
 from app.embedding_service import EmbeddingService
+from app.keyword_search import hybrid_search
 from app.llm_service import LLMService
 from app.rag_service import RAGService
 from app.reranker import Reranker
-from app.semantic_search import semantic_search
 
 
 # Минимальная косинусная близость фрагмента к вопросу (до reranker).
@@ -28,8 +30,6 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 
-app = FastAPI(title="Journal AI")
-
 embedding_service = EmbeddingService()
 document_store = DocumentStore()
 llm_service = LLMService()
@@ -40,15 +40,42 @@ rag_service = RAGService(
     document_store=document_store,
     llm_service=llm_service,
     reranker=reranker,
+    # Гибридный поиск (семантика + BM25): по оценке на 34 вопросах
+    # он не хуже чисто семантического ни в одной конфигурации и
+    # лучше при маленьких фрагментах (experiments/evaluate_retrieval.py).
+    search_function=hybrid_search,
 )
+
+
+@asynccontextmanager
+async def lifespan(app):
+    # Загружаем модели при старте сервера, а не при первом запросе,
+    # чтобы первый вопрос не ждал загрузки моделей.
+    embedding_service.encode("warmup")
+    reranker.rerank("warmup", [{"text": "warmup"}])
+    yield
+
+
+app = FastAPI(title="Journal AI", lifespan=lifespan)
 
 UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 МБ
 
-@app.get("/")
-def root():
-    return {"message": "Journal AI is running"}
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+def index():
+    # Веб-интерфейс для работы с документами.
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "llm_model": llm_service.model}
 
 
 # Обычный def (не async): извлечение текста и расчёт embeddings —
@@ -70,6 +97,14 @@ def upload_document(file: UploadFile = File(...)):
 
     with file_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
+
+    if file_path.stat().st_size > MAX_UPLOAD_BYTES:
+        file_path.unlink(missing_ok=True)
+
+        raise HTTPException(
+            status_code=413,
+            detail="The file is too large (maximum 50 MB).",
+        )
 
     try:
         pages = extract_pages(file_path)
@@ -147,7 +182,7 @@ class AskRequest(BaseModel):
 
 @app.post("/documents/search")
 def search_documents(request: SearchRequest):
-    results = semantic_search(
+    results = hybrid_search(
         document_store.get_chunks(request.document),
         request.query,
         embedding_service,

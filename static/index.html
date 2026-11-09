@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal AI</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --text: #1d2330;
+    --muted: #667085;
+    --border: #e3e6eb;
+    --accent: #2f5fd0;
+    --accent-text: #ffffff;
+    --ok: #127a4a;
+    --ok-bg: #e5f5ec;
+    --warn: #9a5b00;
+    --warn-bg: #fdf1dc;
+    --error: #b42318;
+    --source-bg: #f9fafb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b;
+      --panel: #1b1f27;
+      --text: #e6e8ec;
+      --muted: #98a1b2;
+      --border: #2c323d;
+      --accent: #6d94f0;
+      --accent-text: #0d1220;
+      --ok: #6fd3a0;
+      --ok-bg: #173326;
+      --warn: #f3c06b;
+      --warn-bg: #3a2c12;
+      --error: #f97066;
+      --source-bg: #161a21;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    padding: 20px 16px 8px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px 16px 40px;
+  }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .drop {
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    padding: 18px 12px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  .drop input { display: none; }
+  ul.docs { list-style: none; margin: 14px 0 0; padding: 0; }
+  ul.docs li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+  }
+  ul.docs .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+  ul.docs .meta { color: var(--muted); font-size: 12px; }
+  button {
+    font: inherit;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  button.primary {
+    background: var(--accent);
+    color: var(--accent-text);
+    padding: 9px 18px;
+    font-weight: 600;
+  }
+  button.primary:disabled { opacity: .6; cursor: progress; }
+  button.icon {
+    background: none;
+    color: var(--muted);
+    border-color: var(--border);
+    padding: 2px 8px;
+    font-size: 13px;
+  }
+  button.icon:hover { color: var(--error); border-color: var(--error); }
+  textarea, select {
+    width: 100%;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  textarea { resize: vertical; min-height: 70px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .row select { flex: 1; min-width: 180px; }
+  .status { color: var(--muted); font-size: 13px; margin-top: 10px; min-height: 20px; }
+  .status.error { color: var(--error); }
+  .answer {
+    margin-top: 16px;
+    font-size: 17px;
+    white-space: pre-wrap;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .badge.ok { color: var(--ok); background: var(--ok-bg); }
+  .badge.warn { color: var(--warn); background: var(--warn-bg); }
+  .timings { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  details.source {
+    background: var(--source-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-top: 8px;
+  }
+  details.source summary { cursor: pointer; font-size: 14px; }
+  details.source .scores { color: var(--muted); font-size: 12px; }
+  details.source p { white-space: pre-wrap; font-size: 13px; margin: 8px 0 0; }
+  .empty { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Journal AI</h1>
+  <p>Вопросы к PDF-документам: локальный поиск и локальная языковая модель</p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Документы</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple>
+      Перетащите PDF сюда или нажмите, чтобы выбрать
+    </label>
+    <div class="status" id="upload-status"></div>
+    <ul class="docs" id="docs"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>Вопрос</h2>
+    <textarea id="query" placeholder="Например: Кто авторы статьи?"></textarea>
+    <div class="row">
+      <select id="document">
+        <option value="">Все документы</option>
+      </select>
+      <button class="primary" id="ask">Спросить</button>
+    </div>
+    <div class="status" id="ask-status"></div>
+    <div id="result"></div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function setStatus(id, text, isError = false) {
+    const el = $(id);
+    el.textContent = text;
+    el.classList.toggle("error", isError);
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, options);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(body.detail || `Ошибка ${response.status}`);
+    }
+    return body;
+  }
+
+  async function loadDocuments() {
+    const { documents } = await api("/documents");
+    const list = $("docs");
+    const select = $("document");
+    const selected = select.value;
+
+    list.innerHTML = "";
+    select.length = 1;
+
+    if (!documents.length) {
+      list.innerHTML = '<li class="empty">Документы ещё не загружены</li>';
+    }
+
+    for (const doc of documents) {
+      const li = document.createElement("li");
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = doc.document;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = `${doc.chunks} фрагм.`;
+      name.appendChild(meta);
+
+      const remove = document.createElement("button");
+      remove.className = "icon";
+      remove.textContent = "Удалить";
+      remove.title = "Удалить документ";
+      remove.onclick = async () => {
+        if (!confirm(`Удалить «${doc.document}»?`)) return;
+        await api(`/documents/${encodeURIComponent(doc.document)}`, { method: "DELETE" });
+        loadDocuments();
+      };
+
+      li.append(name, remove);
+      list.appendChild(li);
+
+      const option = new Option(doc.document, doc.document);
+      select.add(option);
+    }
+
+    if ([...select.options].some((o) => o.value === selected)) {
+      select.value = selected;
+    }
+  }
+
+  async function upload(files) {
+    for (const file of files) {
+      setStatus("upload-status", `Загрузка «${file.name}»… (расчёт embeddings может занять время)`);
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        const result = await api("/documents/upload", { method: "POST", body: form });
+        setStatus("upload-status", `«${result.filename}»: ${result.pages} стр., ${result.chunks} фрагм.`);
+      } catch (error) {
+        setStatus("upload-status", `«${file.name}»: ${error.message}`, true);
+      }
+    }
+    loadDocuments();
+  }
+
+  function renderResult(data) {
+    const result = $("result");
+    result.innerHTML = "";
+
+    const badge = document.createElement("span");
+    badge.className = `badge ${data.found ? "ok" : "warn"}`;
+    badge.textContent = data.found ? "Ответ найден в документе" : "Ответа в документе нет";
+
+    const answer = document.createElement("div");
+    answer.className = "answer";
+    answer.textContent = data.answer;
+
+    result.append(badge, answer);
+
+    if (data.timings) {
+      const t = data.timings;
+      const timings = document.createElement("div");
+      timings.className = "timings";
+      timings.textContent =
+        `Поиск ${t.search.toFixed(2)} с · reranker ${t.rerank.toFixed(2)} с · ` +
+        `LLM ${t.llm.toFixed(1)} с · всего ${t.total.toFixed(1)} с`;
+      result.appendChild(timings);
+    }
+
+    if (data.sources && data.sources.length) {
+      const title = document.createElement("h2");
+      title.textContent = "Источники";
+      title.style.marginTop = "20px";
+      result.appendChild(title);
+
+      data.sources.forEach((source, index) => {
+        const details = document.createElement("details");
+        details.className = "source";
+        if (index === 0) details.open = true;
+
+        const summary = document.createElement("summary");
+        summary.textContent = `${index + 1}. ${source.document || "документ"}, стр. ${source.page}`;
+
+        const scores = document.createElement("div");
+        scores.className = "scores";
+        const parts = [];
+        if (source.rerank_score !== undefined) parts.push(`reranker ${source.rerank_score.toFixed(2)}`);
+        if (source.score !== undefined) parts.push(`семантика ${source.score.toFixed(3)}`);
+        if (source.bm25_score !== undefined) parts.push(`BM25 ${source.bm25_score.toFixed(2)}`);
+        scores.textContent = parts.join(" · ");
+
+        const text = document.createElement("p");
+        text.textContent = source.text;
+
+        details.append(summary, scores, text);
+        result.appendChild(details);
+      });
+    }
+  }
+
+  async function ask() {
+    const query = $("query").value.trim();
+    if (!query) return;
+
+    const button = $("ask");
+    button.disabled = true;
+    setStatus("ask-status", "Ищу ответ… На компьютере без видеокарты это может занять до минуты.");
+    $("result").innerHTML = "";
+
+    try {
+      const data = await api("/documents/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, document: $("document").value || null }),
+      });
+      setStatus("ask-status", "");
+      renderResult(data);
+    } catch (error) {
+      setStatus("ask-status", error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  const drop = $("drop");
+  $("file").addEventListener("change", (e) => upload(e.target.files));
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    upload(e.dataTransfer.files);
+  });
+  $("ask").addEventListener("click", ask);
+  $("query").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask();
+  });
+
+  loadDocuments().catch((error) => setStatus("upload-status", error.message, true));
+</script>
+</body>
+</html>

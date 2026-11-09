@@ -3,7 +3,8 @@
 
 Сравниваются:
 - размер фрагмента (chunk_size) и перекрытие (overlap);
-- только семантический поиск (bi-encoder) и поиск + reranker (cross-encoder).
+- семантический поиск (bi-encoder) и гибридный поиск (семантика + BM25);
+- каждый из них без reranker и с reranker (cross-encoder).
 
 Для каждого вопроса из experiments/eval_questions.json известна страница
 с ответом. Считаются Hit@1, Hit@3, Hit@5 и MRR@5 (см. app/evaluation.py).
@@ -23,6 +24,7 @@ from pathlib import Path
 from app.document_processor import extract_pages, split_text_with_page_numbers
 from app.embedding_service import EmbeddingService
 from app.evaluation import hit_at_k, mean, reciprocal_rank
+from app.keyword_search import hybrid_search
 from app.reranker import Reranker
 from app.semantic_search import semantic_search
 
@@ -94,36 +96,45 @@ def main():
                 )
                 index[name] = (chunks, embeddings)
 
-            rows = {"semantic": [], "semantic + reranker": []}
+            methods = [
+                "semantic",
+                "hybrid",
+                "semantic + reranker",
+                "hybrid + reranker",
+            ]
+            rows = {method: [] for method in methods}
 
             for item in questions:
                 chunks, embeddings = index[item["document"]]
+                variants = {}
 
-                start = time.perf_counter()
-                candidates = semantic_search(
-                    chunks,
-                    item["question"],
-                    embedding_service,
-                    embeddings,
-                    top_k=CANDIDATE_K,
-                )
-                search_time = time.perf_counter() - start
+                for search_name, search in [
+                    ("semantic", semantic_search),
+                    ("hybrid", hybrid_search),
+                ]:
+                    start = time.perf_counter()
+                    candidates = search(
+                        chunks,
+                        item["question"],
+                        embedding_service,
+                        embeddings,
+                        top_k=CANDIDATE_K,
+                    )
+                    search_time = time.perf_counter() - start
 
-                start = time.perf_counter()
-                reranked = reranker.rerank(
-                    item["question"],
-                    candidates,
-                    top_k=TOP_K,
-                )
-                rerank_time = time.perf_counter() - start
+                    start = time.perf_counter()
+                    reranked = reranker.rerank(
+                        item["question"],
+                        candidates,
+                        top_k=TOP_K,
+                    )
+                    rerank_time = time.perf_counter() - start
 
-                variants = {
-                    "semantic": (candidates[:TOP_K], search_time),
-                    "semantic + reranker": (
+                    variants[search_name] = (candidates[:TOP_K], search_time)
+                    variants[f"{search_name} + reranker"] = (
                         reranked,
                         search_time + rerank_time,
-                    ),
-                }
+                    )
 
                 for method, (results, elapsed) in variants.items():
                     row = evaluate(results, item["pages"])
@@ -207,8 +218,7 @@ def write_report(questions, summary_rows, per_question):
         )
 
     config = f"chunk={best['chunk_size']}, overlap={best['overlap']}"
-    semantic = per_question[(config, "semantic")]
-    reranked = per_question[(config, "semantic + reranker")]
+    methods = ["semantic", "hybrid", "semantic + reranker", "hybrid + reranker"]
 
     lines += [
         "",
@@ -216,18 +226,22 @@ def write_report(questions, summary_rows, per_question):
         "",
         "Страница первого результата; ✅ — правильная страница.",
         "",
-        "| вопрос | ожидаемые страницы | semantic | + reranker |",
-        "|---|---|---|---|",
+        "| вопрос | ожидаемые страницы | " + " | ".join(methods) + " |",
+        "|---|---|" + "---|" * len(methods),
     ]
 
     for item in questions:
         q = item["question"]
-        s_hit, s_page = semantic[q]
-        r_hit, r_page = reranked[q]
+        cells = []
+
+        for method in methods:
+            hit, page = per_question[(config, method)][q]
+            cells.append(f"{page} {'✅' if hit else '❌'}")
+
         lines.append(
-            f"| {q} | {', '.join(map(str, item['pages']))} "
-            f"| {s_page} {'✅' if s_hit else '❌'} "
-            f"| {r_page} {'✅' if r_hit else '❌'} |"
+            f"| {q} | {', '.join(map(str, item['pages']))} | "
+            + " | ".join(cells)
+            + " |"
         )
 
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
